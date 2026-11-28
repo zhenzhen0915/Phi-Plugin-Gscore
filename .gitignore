@@ -1,0 +1,17 @@
+.venv/
+.cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+reference/
+artifacts/
+dist/
+*.db
+*.sqlite3*
+secret.key
+data/
+/DEPLOYMENT.md
+/Phi-Plugin/Phi-Plugin/resources/avatar.jpg
+/Phi-Plugin/Phi-Plugin/resources/illLow/
+/Phi-Plugin/Phi-Plugin/resources/ill/
+/Phi-Plugin/Phi-Plugin/resources/illustrations.json

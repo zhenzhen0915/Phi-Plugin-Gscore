@@ -1,0 +1,15 @@
+[project]
+name = "Phi-Plugin"
+version = "0.1.0"
+description = "Phi-Plugin · On Gscore，Catrong/phi-plugin 的早柚核心 AI 移植版"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+dependencies = ["httpx>=0.27,<1", "pillow>=10,<13", "cryptography>=42", "PyYAML>=6", "qrcode>=7.4,<9"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "basedpyright>=1.22"]
+
+[project.urls]
+Upstream = "https://github.com/Catrong/phi-plugin"
+OriginalAuthor = "https://github.com/Catrong"
+Framework = "https://github.com/Genshin-bots/gsuid_core"

@@ -1,0 +1,7 @@
+{
+  "include": ["Phi-Plugin/Phi-Plugin/utils"],
+  "extraPaths": ["Phi-Plugin/Phi-Plugin"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "typeCheckingMode": "basic"
+}
