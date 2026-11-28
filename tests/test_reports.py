@@ -8,8 +8,9 @@ from test_cloud_storage import StubCloud
 from utils.catalog import Catalog
 from utils.commands import Context, Controller, Settings
 from utils.models import Record, Save
-from utils.profile import TagVotes, chart_profile, load_votes
-from utils.rating import rate_records
+from utils.profile import DIMENSIONS, TagVotes, chart_profile, load_votes
+from utils.rating import best30, rate_records
+from utils.render import Renderer
 from utils.save_diff import save_changes
 from utils.service import PhiService
 from utils.storage import Store
@@ -50,8 +51,9 @@ def test_profile_uses_vote_share_and_marks_short_samples(catalog: Catalog, save:
     assert result.eligible == result.covered == 3
     assert result.votes == 11
     assert by_dimension["读谱"].rks == pytest.approx((15 * 0.25 + 16 * 0.5 + 17 * 0.6) / 1.35)
-    assert by_dimension["拆谱"].rks is None
+    assert by_dimension["拆谱"].rks == pytest.approx(17)
     assert by_dimension["拆谱"].charts == 1
+    assert by_dimension["硬抗"].rks is None
     assert [tag.name for tag in result.strong] == ["慢流速"]
     assert [tag.name for tag in result.weak] == ["楼梯"]
 
@@ -64,6 +66,35 @@ def test_bundled_votes_match_catalog() -> None:
         for level, tags in charts.items():
             assert catalog.chart(song_id, level) is not None
             assert tags.keys() <= data.tags.keys()
+
+
+async def test_b30_command_draws_radar_below_the_existing_analysis(
+    tmp_path: Path, catalog: Catalog, save: Save, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vote_data = TagVotes(
+        as_of=date(2026, 11, 28),
+        tags={"综合配置": list(DIMENSIONS)},
+        votes={record.song_id: {"IN": {"综合配置": 3}} for record in save.records[:3]},
+    )
+    monkeypatch.setattr("utils.commands.load_votes", lambda: vote_data)
+    service = PhiService(Store(tmp_path), StubCloud([save]))
+    await service.bind("fixture", "a" * 25, "cn")
+    controller = Controller(service, catalog, Settings())
+    images: list[bytes] = []
+
+    async def send(message: str | bytes) -> None:
+        assert isinstance(message, bytes)
+        images.append(message)
+
+    await controller.dispatch("b30", "", Context("fixture", "fixture", True), send)
+    (png,) = images
+    baseline = Renderer().best30(save, best30(save, catalog))
+    with Image.open(BytesIO(png)) as actual, Image.open(BytesIO(baseline)) as before:
+        assert actual.width == before.width
+        assert actual.height > before.height + 500
+        chart = actual.crop((40, actual.height - 560, 590, actual.height - 180))
+        colors = chart.getcolors(maxcolors=chart.width * chart.height)
+        assert colors and any(color == (227, 255, 255) for _, color in colors)
 
 
 async def test_update_replies_with_paginated_images_and_preserves_history(

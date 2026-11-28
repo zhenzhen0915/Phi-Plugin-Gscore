@@ -50,9 +50,11 @@ def grade(record: RatedRecord) -> str:
 
 
 class Renderer:
-    def __init__(self, font_path: str = "", illustrations: Path | None = None) -> None:
+    def __init__(self, font_path: str = "", illustrations: Path | None = None, cover_cache: Path | None = None) -> None:
         self.font_path = find_font(font_path)
-        self.illustrations = illustrations if illustrations is not None else AVATAR_PATH.parent
+        self.illustrations = tuple(
+            dict.fromkeys(path for path in (illustrations, AVATAR_PATH.parent, cover_cache) if path)
+        )
         self._fonts: dict[int, ImageFont.FreeTypeFont] = {}
 
     def font(self, size: int) -> ImageFont.FreeTypeFont:
@@ -69,11 +71,12 @@ class Renderer:
         return value + "…"
 
     def cover_path(self, song_id: str) -> Path | None:
-        for directory in (self.illustrations / "illLow", self.illustrations / "ill", self.illustrations):
-            for suffix in (".png", ".jpg", ".webp"):
-                path = directory / f"{song_id}{suffix}"
-                if path.is_file() and path.resolve().is_relative_to(self.illustrations.resolve()):
-                    return path
+        for root in self.illustrations:
+            for directory in (root / "illLow", root / "ill", root):
+                for suffix in (".png", ".jpg", ".webp"):
+                    path = directory / f"{song_id}{suffix}"
+                    if path.is_file() and path.resolve().is_relative_to(root.resolve()):
+                        return path
         return None
 
     def cover(self, song_id: str) -> Image.Image | None:
@@ -83,10 +86,10 @@ class Renderer:
         with Image.open(path) as source:
             return source.convert("RGB")
 
-    def best30(self, save: Save, result: Best30, title: str = "BEST 30") -> bytes:
+    def best30(self, save: Save, result: Best30, title: str = "BEST 30", profile: ChartProfile | None = None) -> bytes:
         from .b30 import B30Painter
 
-        return B30Painter(self).render(save, result, title)
+        return B30Painter(self).render(save, result, title, profile)
 
     def update_page(self, update: SaveUpdate, changes: list[ChartChange], total: int, page: int, pages: int) -> bytes:
         return ReportPainter(self).update_page(update, changes, total, page, pages)

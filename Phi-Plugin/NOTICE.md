@@ -16,7 +16,7 @@ GsCore 框架：https://github.com/Genshin-bots/gsuid_core
 
 部署者可将自定义头像放在 resources/avatar.jpg，同时用于帮助图横幅。
 可选曲绘资源来自 Catrong/phi-plugin-ill 的 illLow 目录，参考提交：
-`34958d79502c91f5af16b92f87eaf209f2cafc5a`。安装工具按 Git blob 哈希校验原图。
+`34958d79502c91f5af16b92f87eaf209f2cafc5a`。`resources/cover_index.json` 记录该提交的 327 张曲绘及其 Git blob 哈希，用于验证下载。
 资源来源：https://github.com/Catrong/phi-plugin-ill
 曲绘的版权属于原创作者；本移植版不主张这些素材的版权。游戏字体未随包提供。
 Phigros 及其素材权利属于 Pigeon Games 与相应创作者。

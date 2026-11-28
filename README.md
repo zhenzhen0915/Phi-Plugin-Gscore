@@ -20,6 +20,8 @@ GsCore 会在启用自动安装依赖时读取插件的 `pyproject.toml`。手�
 
 同一个 GsCore 实例只需保留一份插件目录。如果已安装复制版，可继续使用复制方式更新。
 
+曲绘会在使用时自动补齐。也可以在本仓库根目录执行 `python tools/prepare_covers.py`，预先下载整套曲绘。
+
 插件源码位于 `Phi-Plugin/`。通过 ZIP 或复制目录安装、指令和可选曲绘配置见 [插件说明](Phi-Plugin/README.md)。
 代码沿用 [GPL-3.0](LICENSE)，资源来源与署名见 [NOTICE](Phi-Plugin/NOTICE.md)。
 

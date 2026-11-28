@@ -43,7 +43,7 @@ python -m pip install ./gsuid_core/plugins/Phi-Plugin
 | 功能 | 命令 |
 | --- | --- |
 | 帮助、解绑、刷新 | `phi帮助`、`phi解绑`、`phi更新存档` |
-| B30 图片、文字榜 | `phi b30`、`phi b30 9`、`phi best 30`、`phi fc30` |
+| B30 图片、五维雷达、文字榜 | `phi b30`、`phi b30 9`、`phi best 30`、`phi fc30` |
 | 五维谱面实力分析 | `phi实力分析`、`phi profile` |
 | 个人统计、单曲成绩 | `phi info`、`phi score Rrhar'il IN` |
 | 推分、历史变化 | `phi suggest 0.01`、`phi hisb30` |
@@ -66,18 +66,20 @@ python -m pip install ./gsuid_core/plugins/Phi-Plugin
 | 配置 | 默认 | 用途 |
 | --- | --- | --- |
 | `font_path` | 空 | 中文字体的绝对 TTF/TTC 路径；自动检测 Windows 微软雅黑、Linux Noto/WenQuanYi |
-| `illustrations` | 空 | 留空时在插件资源目录中查找曲绘，也可指定外部曲绘库目录，支持 `ill/`、`illLow/` |
+| `illustrations` | 空 | 可指定优先使用的本地曲绘目录，支持 `ill/`、`illLow/` |
 | `timeout` | 25 | 上游请求超时秒数 |
 | `update_cooldown` | 30 | 同账号刷新冷却秒数 |
 
-曲绘可从 [phi-plugin-ill](https://github.com/Catrong/phi-plugin-ill) 安装。将所需曲绘放入本目录下的 `Phi-Plugin/resources/illLow/`，或配置 `illustrations` 指向独立曲绘库。
-B30 使用三列斜切曲绘卡片，显示定数、等效 RKS、成绩、评级与 ACC，并支持独立的 Overflow 分区。
+B30、更新变化图和 `phi ill` 会尝试下载缺少的曲绘，自动校验并缓存到 GsCore 的 `data/Phi-Plugin/illustrations/illLow/`。
+如果要提前补齐曲绘，在仓库根目录使用 `python tools/prepare_covers.py`。命令只下载缺失或校验失败的文件，支持 `--proxy` 和 `--output`。
+曲绘来自 [phi-plugin-ill](https://github.com/Catrong/phi-plugin-ill)，也可以配置 `illustrations` 指向独立曲绘库。
+B30 使用三列磨砂玻璃卡片，显示定数、等效 RKS、成绩、评级与 ACC，并支持独立的 Overflow 分区。
 底部等效 RKS 直方图展示 Phi3 + Best27 的 30 个计分位；Phi 成绩可重复进入 Best27，空位计 0，Overflow 不计入。
 平均线与计算 RKS 一致。缺少资源的歌曲会显示占位图与提示，仍可生成 B30。
 Linux 建议安装 Noto CJK 或指定中文字体，否则系统英文字体可能无法显示中文。
 
-`phi实力分析` 使用当前缓存中的成绩和随插件附带的[空游的小站](https://kyou.net.cn/)谱面投票快照，展示读谱、硬抗、拆谱、定位和多指。
-单曲 RKS 至少 0.5 才参与分析。各维度和词条分别取最多 8 张单曲 RKS 最高的谱面，按相应票数占比加权，至少 3 张才评分。
+`phi b30` 下方直接展示五维雷达和强弱项，也可用 `phi实力分析` 单独查看。分析使用当前缓存中的成绩和随插件附带的[空游的小站](https://kyou.net.cn/)谱面投票快照，维度是读谱、硬抗、拆谱、定位和多指。
+单曲 RKS 至少 0.5 才参与分析。各维度和词条分别取最多 8 张单曲 RKS 最高的谱面，按相应票数占比加权。只有 1–2 张谱面的维度标为估算，强弱项词条至少有 3 张样本。
 强项和薄弱词条按该玩家自己的词条评分比较。图中展示分析覆盖率和投票日期，计算在本机完成。
 
 `phi更新存档` 成功后发送图片，显示 RKS 变化、新增或变动的成绩、进入及退出 Best27 / Phi3 的谱面。

@@ -6,9 +6,10 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 from .branding import BRAND_LINE
+from .glass import backdrop, panel, rounded_art
 from .models import Record, Save
 from .profile import BEST_CHARTS, MIN_CHARTS, MIN_RKS, ChartProfile, ProfileMetric
 
@@ -18,9 +19,8 @@ if TYPE_CHECKING:
     from .service import SaveUpdate
 
 WIDTH = 1080
-BACKGROUND = "#101a26"
-PANEL = "#182738"
-LINE = "#304557"
+PROFILE_HEIGHT = 522
+LINE = "#47617b"
 TEXT = "#f2f8fb"
 MUTED = "#b0c4d1"
 CYAN = "#79ebee"
@@ -37,12 +37,11 @@ class ReportPainter:
         draw.text((x, y), label, fill=color, font=self.renderer.font(size), anchor=anchor)
 
     def canvas(self, height: int, title: str, subtitle: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
-        image = Image.new("RGB", (WIDTH, height), BACKGROUND)
+        image = backdrop((WIDTH, height))
+        panel(image, (38, 23, WIDTH - 38, 153))
         draw = ImageDraw.Draw(image)
-        draw.polygon(((0, 0), (WIDTH, 0), (WIDTH, 146), (0, 180)), fill="#192f40")
-        draw.polygon(((777, 0), (1080, 0), (1080, 8), (759, 8)), fill=CYAN)
-        self.text(draw, 42, 32, title, 42)
-        self.text(draw, 44, 96, self.renderer.fit(draw, subtitle, 740, 21), 21, MUTED)
+        self.text(draw, 62, 36, title, 40)
+        self.text(draw, 64, 101, self.renderer.fit(draw, subtitle, 705, 21), 21, MUTED)
         self.text(draw, WIDTH - 42, height - 40, BRAND_LINE, 15, MUTED, "ra")
         return image, draw
 
@@ -65,19 +64,19 @@ class ReportPainter:
             self.text(draw, 932, 191, "榜位", 17, MUTED)
             self.text(draw, 44, image.height - 40, "B 代表 Best27   ·   P 代表 Phi3", 15, MUTED)
         else:
-            draw.rounded_rectangle((40, 224, 1040, 300), radius=13, fill=PANEL)
+            panel(image, (40, 224, 1040, 300), radius=13)
             self.text(draw, 60, 247, "成绩与榜单成员没有变化", 24, MUTED)
         for index, change in enumerate(changes):
             self.change_row(image, draw, change, 224 + index * 90)
         return self.renderer.encode(image)
 
     def change_row(self, image: Image.Image, draw: ImageDraw.ImageDraw, change: ChartChange, y: int) -> None:
-        draw.rounded_rectangle((40, y, 1040, y + 80), radius=11, fill=PANEL)
+        panel(image, (40, y, 1040, y + 80), radius=14)
         color = AMBER if change.status in ("退出榜单", "成绩移除") else CYAN
         draw.rounded_rectangle((47, y + 7, 154, y + 73), radius=5, fill="#263d4d")
         cover = self.renderer.cover(change.song_id)
         if cover is not None:
-            image.paste(ImageOps.fit(cover, (106, 66)), (48, y + 7))
+            rounded_art(image, cover, (48, y + 7, 154, y + 73), radius=7)
         else:
             self.text(draw, 101, y + 40, change.level, 22, MUTED, "mm")
         self.text(draw, 171, y + 10, self.renderer.fit(draw, change.name, 309, 23), 23)
@@ -101,82 +100,108 @@ class ReportPainter:
         self.text(draw, x, y + 45, details, 15, MUTED)
 
     def profile(self, save: Save, result: ChartProfile) -> bytes:
-        image, draw = self.canvas(716, "谱面实力分析", save.nickname)
-        self.text(draw, WIDTH - 42, 44, f"存档 RKS  {save.summary.rks:.4f}", 31, CYAN, "ra")
-        self.text(
-            draw,
-            44,
-            144,
-            f"单曲 RKS ≥ {MIN_RKS:g}   ·   有票谱面 {result.covered}/{result.eligible}   ·   选票 {result.votes:,}",
-            20,
-            MUTED,
-        )
-        draw.rounded_rectangle((40, 194, 558, 621), radius=16, fill=PANEL)
-        draw.rounded_rectangle((578, 194, 1040, 621), radius=16, fill=PANEL)
-        self.radar(draw, result.dimensions)
-        self.tag_group(draw, 226, "强项词条", result.strong, CYAN)
-        draw.line((607, 410, 1009, 410), fill=LINE, width=1)
-        self.tag_group(draw, 430, "薄弱词条", result.weak, AMBER)
-        self.text(
-            draw,
-            44,
-            638,
-            f"同标签取最高 {BEST_CHARTS} 首单曲 RKS，按投票占比加权，至少 {MIN_CHARTS} 首才评分。",
-            17,
-            MUTED,
-        )
-        self.text(draw, 44, 676, f"标签选票 · 空游的小站（kyou.net.cn） · {result.as_of:%Y-%m-%d}", 15, MUTED)
+        image = backdrop((WIDTH, PROFILE_HEIGHT + 161))
+        panel(image, (40, 26, WIDTH - 40, 102), radius=18)
+        draw = ImageDraw.Draw(image)
+        self.text(draw, 63, 44, self.renderer.fit(draw, save.nickname, 635, 30), 30)
+        self.text(draw, WIDTH - 63, 47, f"存档 RKS  {save.summary.rks:.4f}", 25, CYAN, "ra")
+        self.profile_section(image, result, 123)
+        self.text(draw, WIDTH - 42, image.height - 24, BRAND_LINE, 15, MUTED, "ra")
         return self.renderer.encode(image)
 
-    def radar(self, draw: ImageDraw.ImageDraw, dimensions: list[ProfileMetric]) -> None:
-        self.text(draw, 62, 215, "五维雷达", 22)
+    def profile_section(self, image: Image.Image, result: ChartProfile, top: int) -> None:
+        left, right = 40, image.width - 40
+        middle = image.width // 2
+        panel(image, (left, top + 63, middle - 9, top + 458))
+        panel(image, (middle + 9, top + 63, right, top + 458))
+        draw = ImageDraw.Draw(image, "RGBA")
+        self.text(draw, left, top + 5, "谱面实力分析", 31)
+        self.text(
+            draw,
+            right,
+            top + 17,
+            f"有票谱面 {result.covered}/{result.eligible}   ·   选票 {result.votes:,}",
+            19,
+            MUTED,
+            "ra",
+        )
+        self.radar(draw, result.dimensions, left, middle - 9, top)
+        self.tag_group(draw, middle + 36, right - 28, top + 86, "强项词条", result.strong, CYAN)
+        draw.line((middle + 36, top + 257, right - 28, top + 257), fill=LINE, width=1)
+        self.tag_group(draw, middle + 36, right - 28, top + 274, "薄弱词条", result.weak, AMBER)
+        self.text(
+            draw,
+            left,
+            top + 474,
+            f"单曲 RKS ≥ {MIN_RKS:g}，各取最高 {BEST_CHARTS} 张按投票加权。≈ 表示样本少于 {MIN_CHARTS} 张。",
+            16,
+            MUTED,
+        )
+        self.text(draw, left, top + 500, f"谱面标签 · 空游的小站 · {result.as_of:%Y-%m-%d}", 14, MUTED)
+
+    def radar(
+        self, draw: ImageDraw.ImageDraw, dimensions: list[ProfileMetric], left: int, right: int, top: int
+    ) -> None:
+        self.text(draw, left + 23, top + 84, "五维雷达", 20)
         values = [item.rks for item in dimensions if item.rks is not None]
-        low = max(0, math.floor(min(values) - 0.5)) if values else 0
-        high = max(low + 2, math.ceil(max(values) + 0.5)) if values else 20
+        low = max(0, math.floor(min(values) - 1)) if values else 0
+        high = max(low + 2, math.ceil(max(values) + 0.25)) if values else 20
+        self.text(draw, right - 22, top + 88, f"RKS {low:g}–{high:g}", 15, MUTED, "ra")
         angles = [-math.pi / 2 + math.tau * i / len(dimensions) for i in range(len(dimensions))]
+        cx, cy = (left + right) // 2, top + 265
+        radius = 115
 
-        def point(index: int, radius: float) -> tuple[float, float]:
-            return 299 + radius * math.cos(angles[index]), 415 + radius * math.sin(angles[index])
+        def point(index: int, distance: float) -> tuple[float, float]:
+            return cx + distance * math.cos(angles[index]), cy + distance * math.sin(angles[index])
 
-        axes = [point(index, 124) for index in range(len(angles))]
-        for x, y in axes:
-            draw.line((299, 415, x, y), fill=LINE, width=1)
-        for radius in (31, 62, 93, 124):
-            draw.polygon([point(index, radius) for index in range(len(angles))], outline=LINE, width=1)
+        for index in range(len(angles)):
+            x, y = point(index, radius)
+            draw.line((cx, cy, x, y), fill=LINE, width=1)
+        for ring in (0.25, 0.5, 0.75, 1.0):
+            ring_points = [point(index, radius * ring) for index in range(len(angles))]
+            draw.polygon(ring_points, outline=LINE if ring < 1 else "#6886a2", width=1)
         points = [
-            point(i, 124 * (item.rks - low) / (high - low)) if item.rks is not None else None
+            point(i, radius * (item.rks - low) / (high - low)) if item.rks is not None else None
             for i, item in enumerate(dimensions)
         ]
         known = [p for p in points if p is not None]
         if len(known) == len(points):
-            draw.polygon(known, fill="#285866")
+            draw.polygon(known, fill=(81, 220, 238, 72))
         for start, end in zip(points, points[1:] + points[:1]):
             if start is not None and end is not None:
-                draw.line((start, end), fill=CYAN, width=3)
+                draw.line((start, end), fill=(80, 229, 240, 60), width=8)
+                draw.line((start, end), fill=CYAN, width=2)
         for x, y in known:
-            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=CYAN)
+            draw.ellipse((x - 7, y - 7, x + 7, y + 7), fill=(75, 245, 248, 70))
+            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill="#e3ffff", outline=CYAN, width=1)
+        if not known:
+            self.text(draw, cx, cy, "暂无可分析的带标签成绩", 18, MUTED, "mm")
         for index, item in enumerate(dimensions):
-            x, y = point(index, 172)
-            self.text(draw, round(x), round(y) - 15, item.name, 22, anchor="mt")
+            x, y = point(index, 158)
+            self.text(draw, round(x), round(y) - 12, item.name, 22, anchor="mt")
+            score = "暂无样本" if item.rks is None else f"{item.rks:.2f}"
+            if item.rks is not None and item.charts < MIN_CHARTS:
+                score = f"≈{score} · {item.charts} 张"
             self.text(
                 draw,
                 round(x),
-                round(y) + 15,
-                f"{item.rks:.2f}" if item.rks is not None else "样本不足",
+                round(y) + 17,
+                score,
                 18 if item.rks is not None else 15,
                 CYAN if item.rks is not None else MUTED,
                 "mt",
             )
-        self.text(draw, 62, 582, f"等效 RKS 刻度  {low:g}–{high:g}", 16, MUTED)
 
-    def tag_group(self, draw: ImageDraw.ImageDraw, y: int, title: str, tags: list[ProfileMetric], color: str) -> None:
-        draw.rectangle((607, y + 3, 611, y + 29), fill=color)
-        self.text(draw, 625, y, title, 26)
+    def tag_group(
+        self, draw: ImageDraw.ImageDraw, x: int, right: int, y: int, title: str, tags: list[ProfileMetric], color: str
+    ) -> None:
+        draw.rounded_rectangle((x, y + 4, x + 4, y + 29), radius=2, fill=color)
+        self.text(draw, x + 16, y, title, 25)
         if not tags:
-            self.text(draw, 625, y + 57, "暂无可区分的词条", 21, MUTED)
+            self.text(draw, x + 16, y + 53, "暂无可区分的词条", 20, MUTED)
         for index, item in enumerate(tags):
-            row_y = y + 49 + index * 42
-            self.text(draw, 625, row_y, self.renderer.fit(draw, item.name, 235, 22), 22)
-            self.text(draw, 904, row_y + 4, f"{item.charts} 谱面", 16, MUTED, "ra")
+            row_y = y + 42 + index * 39
+            self.text(draw, x + 16, row_y, self.renderer.fit(draw, item.name, right - x - 188, 22), 22)
+            self.text(draw, right - 104, row_y + 4, f"{item.charts} 张", 16, MUTED, "ra")
             if item.rks is not None:
-                self.text(draw, 1009, row_y, f"{item.rks:.2f}", 23, color, "ra")
+                self.text(draw, right, row_y, f"{item.rks:.2f}", 23, color, "ra")

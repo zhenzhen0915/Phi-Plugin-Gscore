@@ -45,8 +45,8 @@ def load_votes() -> TagVotes:
     return TagVotes.model_validate_json((RESOURCE_PATH / "chart_votes.json").read_bytes())
 
 
-def metric(name: str, samples: list[tuple[float, float]]) -> ProfileMetric:
-    if len(samples) < MIN_CHARTS:
+def metric(name: str, samples: list[tuple[float, float]], minimum: int = MIN_CHARTS) -> ProfileMetric:
+    if len(samples) < minimum:
         return ProfileMetric(name, None, len(samples))
     best = samples[:BEST_CHARTS]
     average = sum(rks * weight for rks, weight in best) / sum(weight for _, weight in best)
@@ -72,7 +72,7 @@ def chart_profile(rated: list[RatedRecord], data: TagVotes) -> ChartProfile:
         for name, count in parents.items():
             samples[name].append((item.rks, count / total))
 
-    dimensions = [metric(name, samples[name]) for name in DIMENSIONS]
+    dimensions = [metric(name, samples[name], minimum=1) for name in DIMENSIONS]
     labels = [metric(name, samples[name]) for name in data.tags]
     ranked = sorted(
         ((round(item.rks, 2), item.name, item) for item in labels if item.rks is not None),

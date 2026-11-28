@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT / "Phi-Plugin" / "Phi-Plugin"))
 def main() -> None:
     from utils.catalog import Catalog
     from utils.models import Record, Save, Summary
-    from utils.rating import best30
+    from utils.profile import chart_profile, load_votes
+    from utils.rating import best30, rate_records
     from utils.render import Renderer
 
     catalog = Catalog.load()
@@ -45,10 +46,15 @@ def main() -> None:
     save.summary.rks = result.rks
     output = ROOT / "artifacts" / "B30-preview.png"
     output.parent.mkdir(exist_ok=True)
-    output.write_bytes(Renderer().best30(save, result))
+    renderer = Renderer()
+    profile = chart_profile(rate_records(save.records, catalog)[0], load_votes())
+    output.write_bytes(renderer.best30(save, result, profile=profile))
     print(output)
+    profile_output = output.with_name("Chart-Profile-preview.png")
+    profile_output.write_bytes(renderer.profile(save, profile))
+    print(profile_output)
     help_output = ROOT / "artifacts" / "Help-preview.png"
-    help_output.write_bytes(Renderer().help())
+    help_output.write_bytes(renderer.help())
     print(help_output)
 
 

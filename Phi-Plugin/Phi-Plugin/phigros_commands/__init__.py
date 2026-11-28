@@ -17,6 +17,7 @@ from ..utils.branding import BRAND_LINE, PLUGIN_NAME, load_avatar
 from ..utils.catalog import Catalog
 from ..utils.cloud import CloudClient
 from ..utils.commands import ALIASES, Context, Controller, Settings
+from ..utils.covers import CoverCache
 from ..utils.models import PhiError
 from ..utils.service import PhiService
 from ..utils.storage import Store
@@ -47,7 +48,12 @@ async def controller() -> Controller:
                 asyncio.to_thread(Store, ROOT / "accounts"), asyncio.to_thread(Catalog.load)
             )
             options = settings()
-            _controller = Controller(PhiService(store, CloudClient(options.timeout)), catalog, options)
+            _controller = Controller(
+                PhiService(store, CloudClient(options.timeout)),
+                catalog,
+                options,
+                CoverCache(ROOT / "illustrations" / "illLow"),
+            )
         else:
             _controller.settings = settings()
             _controller.service.cloud.timeout = _controller.settings.timeout

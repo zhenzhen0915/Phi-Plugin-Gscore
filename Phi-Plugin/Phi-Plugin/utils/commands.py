@@ -6,7 +6,7 @@ import math
 import random
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from .catalog import Catalog, normalize
+from .covers import CoverCache
 from .games import Games
 from .login import TapLogin
 from .models import LEVELS, Chart, PhiError, RatedRecord, Save, Song
@@ -172,10 +173,13 @@ def normalize_command(command: str) -> str:
 
 
 class Controller:
-    def __init__(self, service: PhiService, catalog: Catalog, settings: Settings) -> None:
+    def __init__(
+        self, service: PhiService, catalog: Catalog, settings: Settings, covers: CoverCache | None = None
+    ) -> None:
         self.service = service
         self.catalog = catalog
         self.settings = settings
+        self.covers = covers
         self.games = Games(catalog)
         self.last_update: dict[str, float] = {}
         self.update_locks: dict[str, asyncio.Lock] = {}
@@ -183,7 +187,16 @@ class Controller:
 
     def renderer(self) -> Renderer:
         path = Path(self.settings.illustrations) if self.settings.illustrations else None
-        return Renderer(self.settings.font_path, path)
+        cache = self.covers.directory if self.covers is not None else None
+        return Renderer(self.settings.font_path, path, cache)
+
+    async def ensure_covers(self, renderer: Renderer, songs: Iterable[str]) -> None:
+        if self.covers is not None:
+            missing = await asyncio.to_thread(
+                lambda: [s for s in dict.fromkeys(songs) if renderer.cover_path(s) is None]
+            )
+            if missing:
+                await self.covers.ensure(missing)
 
     async def dispatch(self, command: str, arguments: str, context: Context, send: Send) -> None:
         try:
@@ -266,6 +279,7 @@ class Controller:
                     f"存档已更新：{save.nickname} · RKS {save.summary.rks:.4f}\n存档时间 {save.updated_at}\n{error}"
                 )
                 return
+            await self.ensure_covers(renderer, (change.song_id for change in changes))
             page_size = 12
             pages = max(1, math.ceil(len(changes) / page_size))
             for page in range(pages):
@@ -307,8 +321,12 @@ class Controller:
             selected = save.model_copy(update={"records": [r for r in save.records if r.fc]}) if cmd == "fc30" else save
             result = best30(selected, self.catalog, int(args) if args else 0)
             renderer = await asyncio.to_thread(self.renderer)
+            await self.ensure_covers(renderer, (item.song.id for item in (*result.phi, *result.best, *result.overflow)))
+            profile = await asyncio.to_thread(lambda: chart_profile(rated, load_votes())) if cmd == "b30" else None
             await send(
-                await asyncio.to_thread(renderer.best30, selected, result, "FC 30" if cmd == "fc30" else "BEST 30")
+                await asyncio.to_thread(
+                    renderer.best30, selected, result, "FC 30" if cmd == "fc30" else "BEST 30", profile
+                )
             )
         elif cmd == "best":
             if args and (not args.isdigit() or not 1 <= int(args) <= 99):
@@ -447,9 +465,10 @@ class Controller:
             song = self.catalog.resolve(name)
             if cmd == "ill":
                 renderer = await asyncio.to_thread(self.renderer)
+                await self.ensure_covers(renderer, (song.id,))
                 cover = await asyncio.to_thread(renderer.cover, song.id)
                 if cover is None:
-                    raise PhiError("曲绘尚未安装，请配置 illustrations 路径；曲目查询可以继续使用。")
+                    raise PhiError("暂时无法取得曲绘，请稍后重试，或在配置中设置 illustrations 曲绘目录。")
                 await send(await asyncio.to_thread(renderer.encode, cover))
             elif cmd == "alias":
                 await send(f"{song.name} 的别名：\n" + (" / ".join(song.aliases) or "暂无"))
@@ -548,8 +567,12 @@ class Controller:
             available = await asyncio.to_thread(
                 lambda: [s for s in self.catalog.songs if renderer.cover_path(s.id) is not None]
             )
+            if not available and self.covers is not None:
+                candidates = random.sample(self.catalog.songs, min(6, len(self.catalog.songs)))
+                ready = await self.covers.ensure(song.id for song in candidates)
+                available = [song for song in candidates if song.id in ready]
             if not available:
-                raise PhiError("猜曲绘需要先配置 illustrations 曲绘目录。")
+                raise PhiError("暂时无法取得猜曲绘所需的图片，请稍后重试或配置 illustrations 曲绘目录。")
             game = self.games.start(ctx.session, "cover", available)
             cover = await asyncio.to_thread(renderer.cover, game.song.id)
             if cover is None:
