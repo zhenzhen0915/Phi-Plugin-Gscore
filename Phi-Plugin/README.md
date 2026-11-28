@@ -31,7 +31,7 @@ python -m pip install ./gsuid_core/plugins/Phi-Plugin
 ```
 
 需要已经连接 GsCore 的上游适配器才能收发消息。发送 `phi帮助` 获取分类图片帮助。
-插件使用内置图案作为默认头像和帮助横幅。将自定义头像存为 `Phi-Plugin/resources/avatar.jpg`，重启核心即可启用。
+B30 优先使用存档里选中的 Phigros 头像。头像未收录时会使用游戏默认头像。自定义 `Phi-Plugin/resources/avatar.jpg` 可用于帮助横幅及离线回退，重启核心即可启用。
 前缀默认为 `phi`、`pg`、`phigros`，兼容 `#phi`、`/phi`、`#pg`、`/pg`；可在核心控制台调整。
 
 ## 使用
@@ -74,6 +74,7 @@ B30、更新变化图和 `phi ill` 会尝试下载缺少的曲绘，自动校验
 如果要提前补齐曲绘，在仓库根目录使用 `python tools/prepare_covers.py`。命令只下载缺失或校验失败的文件，支持 `--proxy` 和 `--output`。
 曲绘来自 [phi-plugin-ill](https://github.com/Catrong/phi-plugin-ill)，也可以配置 `illustrations` 指向独立曲绘库。
 B30 使用三列磨砂玻璃卡片，显示定数、等效 RKS、成绩、评级与 ACC，并支持独立的 Overflow 分区。
+B30 以 2 倍分辨率绘制后导出为 1560 像素宽的 PNG。底部直方图的档位和刻度放大显示，圆角、雷达和曲绘裁切经过抗锯齿处理。
 底部等效 RKS 直方图展示 Phi3 + Best27 的 30 个计分位；Phi 成绩可重复进入 Best27，空位计 0，Overflow 不计入。
 平均线与计算 RKS 一致。缺少资源的歌曲会显示占位图与提示，仍可生成 B30。
 Linux 建议安装 Noto CJK 或指定中文字体，否则系统英文字体可能无法显示中文。

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from .avatars import score_avatar
 from .catalog import Catalog, normalize
 from .covers import CoverCache
 from .games import Games
@@ -174,12 +175,18 @@ def normalize_command(command: str) -> str:
 
 class Controller:
     def __init__(
-        self, service: PhiService, catalog: Catalog, settings: Settings, covers: CoverCache | None = None
+        self,
+        service: PhiService,
+        catalog: Catalog,
+        settings: Settings,
+        covers: CoverCache | None = None,
+        avatars: CoverCache | None = None,
     ) -> None:
         self.service = service
         self.catalog = catalog
         self.settings = settings
         self.covers = covers
+        self.avatars = avatars
         self.games = Games(catalog)
         self.last_update: dict[str, float] = {}
         self.update_locks: dict[str, asyncio.Lock] = {}
@@ -321,11 +328,12 @@ class Controller:
             selected = save.model_copy(update={"records": [r for r in save.records if r.fc]}) if cmd == "fc30" else save
             result = best30(selected, self.catalog, int(args) if args else 0)
             renderer = await asyncio.to_thread(self.renderer)
-            await self.ensure_covers(renderer, (item.song.id for item in (*result.phi, *result.best, *result.overflow)))
+            songs = (item.song.id for item in (*result.phi, *result.best, *result.overflow))
+            _, avatar = await asyncio.gather(self.ensure_covers(renderer, songs), score_avatar(selected, self.avatars))
             profile = await asyncio.to_thread(lambda: chart_profile(rated, load_votes())) if cmd == "b30" else None
             await send(
                 await asyncio.to_thread(
-                    renderer.best30, selected, result, "FC 30" if cmd == "fc30" else "BEST 30", profile
+                    renderer.best30, selected, result, "FC 30" if cmd == "fc30" else "BEST 30", profile, avatar
                 )
             )
         elif cmd == "best":

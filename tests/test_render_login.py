@@ -7,11 +7,19 @@ import pytest
 from PIL import Image
 from utils.catalog import Catalog
 from utils.commands import ALIASES, normalize_command
+from utils.glass import rounded_mask
 from utils.help_content import HELP_GROUPS
 from utils.login import DeviceCode, PendingToken, TapLogin, TokenResponse
 from utils.models import Save
 from utils.rating import best30
 from utils.render import Renderer, find_font
+
+
+def test_glass_corner_uses_partial_pixel_coverage() -> None:
+    corner = rounded_mask((64, 40), radius=14)
+    assert corner.getpixel((0, 0)) == 0
+    assert corner.getpixel((32, 20)) == 255
+    assert any(corner.histogram()[1:255])
 
 
 def test_b30_png_renders_chinese_and_all_slots(catalog: Catalog, save: Save, tmp_path: Path) -> None:
@@ -23,7 +31,7 @@ def test_b30_png_renders_chinese_and_all_slots(catalog: Catalog, save: Save, tmp
     renderer = Renderer(str(find_font()))
     png = renderer.best30(save, best30(save, catalog))
     with Image.open(BytesIO(png)) as image:
-        assert image.size == (1200, 2114)
+        assert image.size == (1560, 2748)
         assert image.getpixel((50, 10)) != image.getpixel((50, 270))
     (tmp_path / "b30.png").write_bytes(png)
 
@@ -35,12 +43,12 @@ def test_b30_contains_song_covers_and_handles_sparse_scores(catalog: Catalog, sa
     save.records = save.records[:1]
     renderer = Renderer(illustrations=tmp_path)
     with Image.open(BytesIO(renderer.best30(save, best30(save, catalog)))) as image:
-        assert image.getpixel((115, 232)) == (39, 245, 142)
-        assert image.getpixel((115, 378)) == (39, 245, 142)
-        assert image.width == 1200
+        assert image.getpixel((150, 302)) == (39, 245, 142)
+        assert image.getpixel((150, 491)) == (39, 245, 142)
+        assert image.width == 1560
     save.records = []
     with Image.open(BytesIO(renderer.best30(save, best30(save, catalog)))) as image:
-        assert image.height == 1058
+        assert image.height == 1375
 
 
 def test_help_menu_covers_every_registered_command() -> None:

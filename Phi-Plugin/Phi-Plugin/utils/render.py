@@ -86,10 +86,17 @@ class Renderer:
         with Image.open(path) as source:
             return source.convert("RGB")
 
-    def best30(self, save: Save, result: Best30, title: str = "BEST 30", profile: ChartProfile | None = None) -> bytes:
+    def best30(
+        self,
+        save: Save,
+        result: Best30,
+        title: str = "BEST 30",
+        profile: ChartProfile | None = None,
+        avatar: Image.Image | None = None,
+    ) -> bytes:
         from .b30 import B30Painter
 
-        return B30Painter(self).render(save, result, title, profile)
+        return B30Painter(self).render(save, result, title, profile, avatar)
 
     def update_page(self, update: SaveUpdate, changes: list[ChartChange], total: int, page: int, pages: int) -> bytes:
         return ReportPainter(self).update_page(update, changes, total, page, pages)

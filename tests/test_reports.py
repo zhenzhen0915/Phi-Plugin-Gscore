@@ -91,8 +91,8 @@ async def test_b30_command_draws_radar_below_the_existing_analysis(
     baseline = Renderer().best30(save, best30(save, catalog))
     with Image.open(BytesIO(png)) as actual, Image.open(BytesIO(baseline)) as before:
         assert actual.width == before.width
-        assert actual.height > before.height + 500
-        chart = actual.crop((40, actual.height - 560, 590, actual.height - 180))
+        assert actual.height > before.height + 650
+        chart = actual.crop((52, actual.height - 728, 767, actual.height - 234))
         colors = chart.getcolors(maxcolors=chart.width * chart.height)
         assert colors and any(color == (227, 255, 255) for _, color in colors)
 

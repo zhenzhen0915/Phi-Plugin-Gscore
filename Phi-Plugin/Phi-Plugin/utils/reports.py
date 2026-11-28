@@ -6,10 +6,8 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from PIL import Image, ImageDraw
-
 from .branding import BRAND_LINE
-from .glass import backdrop, panel, rounded_art
+from .glass import ScoreCanvas
 from .models import Record, Save
 from .profile import BEST_CHARTS, MIN_CHARTS, MIN_RKS, ChartProfile, ProfileMetric
 
@@ -20,7 +18,7 @@ if TYPE_CHECKING:
 
 WIDTH = 1080
 PROFILE_HEIGHT = 522
-LINE = "#47617b"
+LINE = "#577592"
 TEXT = "#f2f8fb"
 MUTED = "#b0c4d1"
 CYAN = "#79ebee"
@@ -32,24 +30,23 @@ class ReportPainter:
         self.renderer = renderer
 
     def text(
-        self, draw: ImageDraw.ImageDraw, x: int, y: int, label: str, size: int, color: str = TEXT, anchor: str = "la"
+        self, draw: ScoreCanvas, x: int, y: int, label: str, size: int, color: str = TEXT, anchor: str = "la"
     ) -> None:
-        draw.text((x, y), label, fill=color, font=self.renderer.font(size), anchor=anchor)
+        draw.text((x, y), label, self.renderer.font(size * draw.scale), color, anchor)
 
-    def canvas(self, height: int, title: str, subtitle: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
-        image = backdrop((WIDTH, height))
-        panel(image, (38, 23, WIDTH - 38, 153))
-        draw = ImageDraw.Draw(image)
+    def canvas(self, height: int, title: str, subtitle: str) -> ScoreCanvas:
+        draw = ScoreCanvas(WIDTH, height)
+        draw.panel((38, 23, WIDTH - 38, 153))
         self.text(draw, 62, 36, title, 40)
-        self.text(draw, 64, 101, self.renderer.fit(draw, subtitle, 705, 21), 21, MUTED)
+        self.text(draw, 64, 101, self.renderer.fit(draw.ink, subtitle, 705 * draw.scale, 21 * draw.scale), 21, MUTED)
         self.text(draw, WIDTH - 42, height - 40, BRAND_LINE, 15, MUTED, "ra")
-        return image, draw
+        return draw
 
     def update_page(self, update: SaveUpdate, changes: list[ChartChange], total: int, page: int, pages: int) -> bytes:
         before, after = update.before, update.after
         stamp = datetime.fromisoformat(after.updated_at.replace("Z", "+00:00"))
         stamp = stamp.astimezone(timezone(timedelta(hours=8)))
-        image, draw = self.canvas(
+        draw = self.canvas(
             270 + 90 * max(1, len(changes)), "云存档已更新", f"{after.nickname}  ·  {stamp:%Y/%m/%d %H:%M:%S} UTC+8"
         )
         delta = after.summary.rks - before.summary.rks
@@ -62,24 +59,25 @@ class ReportPainter:
             self.text(draw, 501, 191, "更新前", 17, MUTED)
             self.text(draw, 711, 191, "更新后", 17, MUTED)
             self.text(draw, 932, 191, "榜位", 17, MUTED)
-            self.text(draw, 44, image.height - 40, "B 代表 Best27   ·   P 代表 Phi3", 15, MUTED)
+            self.text(draw, 44, draw.height - 40, "B 代表 Best27   ·   P 代表 Phi3", 15, MUTED)
         else:
-            panel(image, (40, 224, 1040, 300), radius=13)
+            draw.panel((40, 224, 1040, 300), radius=13)
             self.text(draw, 60, 247, "成绩与榜单成员没有变化", 24, MUTED)
         for index, change in enumerate(changes):
-            self.change_row(image, draw, change, 224 + index * 90)
-        return self.renderer.encode(image)
+            self.change_row(draw, change, 224 + index * 90)
+        return self.renderer.encode(draw.output(WIDTH))
 
-    def change_row(self, image: Image.Image, draw: ImageDraw.ImageDraw, change: ChartChange, y: int) -> None:
-        panel(image, (40, y, 1040, y + 80), radius=14)
+    def change_row(self, draw: ScoreCanvas, change: ChartChange, y: int) -> None:
+        draw.panel((40, y, 1040, y + 80), radius=14)
         color = AMBER if change.status in ("退出榜单", "成绩移除") else CYAN
         draw.rounded_rectangle((47, y + 7, 154, y + 73), radius=5, fill="#263d4d")
         cover = self.renderer.cover(change.song_id)
         if cover is not None:
-            rounded_art(image, cover, (48, y + 7, 154, y + 73), radius=7)
+            draw.art(cover, (48, y + 7, 154, y + 73), radius=7)
         else:
             self.text(draw, 101, y + 40, change.level, 22, MUTED, "mm")
-        self.text(draw, 171, y + 10, self.renderer.fit(draw, change.name, 309, 23), 23)
+        title = self.renderer.fit(draw.ink, change.name, 309 * draw.scale, 23 * draw.scale)
+        self.text(draw, 171, y + 10, title, 23)
         difficulty = change.level if change.constant is None else f"{change.level} {change.constant:.1f}"
         self.text(draw, 171, y + 44, f"{difficulty}   ·   {change.status}", 17, color)
         self.record(draw, change.before, change.rks(change.before), 501, y)
@@ -88,7 +86,7 @@ class ReportPainter:
         self.text(draw, 1022, y + 10, change.old_positions.labels(), 16, MUTED, "ra")
         self.text(draw, 1022, y + 43, change.new_positions.labels(), 17, color, "ra")
 
-    def record(self, draw: ImageDraw.ImageDraw, record: Record | None, rks: float | None, x: int, y: int) -> None:
+    def record(self, draw: ScoreCanvas, record: Record | None, rks: float | None, x: int, y: int) -> None:
         if record is None:
             self.text(draw, x, y + 25, "—", 22, MUTED)
             return
@@ -100,21 +98,19 @@ class ReportPainter:
         self.text(draw, x, y + 45, details, 15, MUTED)
 
     def profile(self, save: Save, result: ChartProfile) -> bytes:
-        image = backdrop((WIDTH, PROFILE_HEIGHT + 161))
-        panel(image, (40, 26, WIDTH - 40, 102), radius=18)
-        draw = ImageDraw.Draw(image)
-        self.text(draw, 63, 44, self.renderer.fit(draw, save.nickname, 635, 30), 30)
+        draw = ScoreCanvas(WIDTH, PROFILE_HEIGHT + 161)
+        draw.panel((40, 26, WIDTH - 40, 102), radius=18)
+        self.text(draw, 63, 44, self.renderer.fit(draw.ink, save.nickname, 635 * draw.scale, 30 * draw.scale), 30)
         self.text(draw, WIDTH - 63, 47, f"存档 RKS  {save.summary.rks:.4f}", 25, CYAN, "ra")
-        self.profile_section(image, result, 123)
-        self.text(draw, WIDTH - 42, image.height - 24, BRAND_LINE, 15, MUTED, "ra")
-        return self.renderer.encode(image)
+        self.profile_section(draw, result, 123)
+        self.text(draw, WIDTH - 42, draw.height - 24, BRAND_LINE, 15, MUTED, "ra")
+        return self.renderer.encode(draw.output(WIDTH))
 
-    def profile_section(self, image: Image.Image, result: ChartProfile, top: int) -> None:
-        left, right = 40, image.width - 40
-        middle = image.width // 2
-        panel(image, (left, top + 63, middle - 9, top + 458))
-        panel(image, (middle + 9, top + 63, right, top + 458))
-        draw = ImageDraw.Draw(image, "RGBA")
+    def profile_section(self, draw: ScoreCanvas, result: ChartProfile, top: int) -> None:
+        left, right = 40, draw.width - 40
+        middle = draw.width // 2
+        draw.panel((left, top + 63, middle - 9, top + 458))
+        draw.panel((middle + 9, top + 63, right, top + 458))
         self.text(draw, left, top + 5, "谱面实力分析", 31)
         self.text(
             draw,
@@ -139,9 +135,7 @@ class ReportPainter:
         )
         self.text(draw, left, top + 500, f"谱面标签 · 空游的小站 · {result.as_of:%Y-%m-%d}", 14, MUTED)
 
-    def radar(
-        self, draw: ImageDraw.ImageDraw, dimensions: list[ProfileMetric], left: int, right: int, top: int
-    ) -> None:
+    def radar(self, draw: ScoreCanvas, dimensions: list[ProfileMetric], left: int, right: int, top: int) -> None:
         self.text(draw, left + 23, top + 84, "五维雷达", 20)
         values = [item.rks for item in dimensions if item.rks is not None]
         low = max(0, math.floor(min(values) - 1)) if values else 0
@@ -149,7 +143,7 @@ class ReportPainter:
         self.text(draw, right - 22, top + 88, f"RKS {low:g}–{high:g}", 15, MUTED, "ra")
         angles = [-math.pi / 2 + math.tau * i / len(dimensions) for i in range(len(dimensions))]
         cx, cy = (left + right) // 2, top + 265
-        radius = 115
+        radius = 126
 
         def point(index: int, distance: float) -> tuple[float, float]:
             return cx + distance * math.cos(angles[index]), cy + distance * math.sin(angles[index])
@@ -159,7 +153,7 @@ class ReportPainter:
             draw.line((cx, cy, x, y), fill=LINE, width=1)
         for ring in (0.25, 0.5, 0.75, 1.0):
             ring_points = [point(index, radius * ring) for index in range(len(angles))]
-            draw.polygon(ring_points, outline=LINE if ring < 1 else "#6886a2", width=1)
+            draw.polygon(ring_points, outline=LINE if ring < 1 else "#6886a2")
         points = [
             point(i, radius * (item.rks - low) / (high - low)) if item.rks is not None else None
             for i, item in enumerate(dimensions)
@@ -169,15 +163,15 @@ class ReportPainter:
             draw.polygon(known, fill=(81, 220, 238, 72))
         for start, end in zip(points, points[1:] + points[:1]):
             if start is not None and end is not None:
-                draw.line((start, end), fill=(80, 229, 240, 60), width=8)
-                draw.line((start, end), fill=CYAN, width=2)
+                draw.line((*start, *end), fill=(80, 229, 240, 60), width=8)
+                draw.line((*start, *end), fill=CYAN, width=2)
         for x, y in known:
             draw.ellipse((x - 7, y - 7, x + 7, y + 7), fill=(75, 245, 248, 70))
             draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill="#e3ffff", outline=CYAN, width=1)
         if not known:
             self.text(draw, cx, cy, "暂无可分析的带标签成绩", 18, MUTED, "mm")
         for index, item in enumerate(dimensions):
-            x, y = point(index, 158)
+            x, y = point(index, 166)
             self.text(draw, round(x), round(y) - 12, item.name, 22, anchor="mt")
             score = "暂无样本" if item.rks is None else f"{item.rks:.2f}"
             if item.rks is not None and item.charts < MIN_CHARTS:
@@ -193,7 +187,7 @@ class ReportPainter:
             )
 
     def tag_group(
-        self, draw: ImageDraw.ImageDraw, x: int, right: int, y: int, title: str, tags: list[ProfileMetric], color: str
+        self, draw: ScoreCanvas, x: int, right: int, y: int, title: str, tags: list[ProfileMetric], color: str
     ) -> None:
         draw.rounded_rectangle((x, y + 4, x + 4, y + 29), radius=2, fill=color)
         self.text(draw, x + 16, y, title, 25)
@@ -201,7 +195,13 @@ class ReportPainter:
             self.text(draw, x + 16, y + 53, "暂无可区分的词条", 20, MUTED)
         for index, item in enumerate(tags):
             row_y = y + 42 + index * 39
-            self.text(draw, x + 16, row_y, self.renderer.fit(draw, item.name, right - x - 188, 22), 22)
+            self.text(
+                draw,
+                x + 16,
+                row_y,
+                self.renderer.fit(draw.ink, item.name, (right - x - 188) * draw.scale, 22 * draw.scale),
+                22,
+            )
             self.text(draw, right - 104, row_y + 4, f"{item.charts} 张", 16, MUTED, "ra")
             if item.rks is not None:
                 self.text(draw, right, row_y, f"{item.rks:.2f}", 23, color, "ra")

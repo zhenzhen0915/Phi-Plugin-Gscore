@@ -13,6 +13,7 @@ from gsuid_core.utils.plugins_config.models import GSC, GsIntConfig, GsStrConfig
 from PIL import ImageOps
 
 from .. import HOST_PLUGIN_NAME
+from ..utils.avatars import AVATAR_SOURCE
 from ..utils.branding import BRAND_LINE, PLUGIN_NAME, load_avatar
 from ..utils.catalog import Catalog
 from ..utils.cloud import CloudClient
@@ -53,6 +54,7 @@ async def controller() -> Controller:
                 catalog,
                 options,
                 CoverCache(ROOT / "illustrations" / "illLow"),
+                CoverCache(ROOT / "avatars", source=AVATAR_SOURCE),
             )
         else:
             _controller.settings = settings()

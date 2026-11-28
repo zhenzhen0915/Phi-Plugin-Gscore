@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Phi-Plugin" / "Phi-Plugin"))
 
 
-def main() -> None:
+def main(avatar_path: Path | None = None) -> None:
+    from utils.avatars import read_avatar
     from utils.catalog import Catalog
     from utils.models import Record, Save, Summary
     from utils.profile import chart_profile, load_votes
@@ -48,7 +49,8 @@ def main() -> None:
     output.parent.mkdir(exist_ok=True)
     renderer = Renderer()
     profile = chart_profile(rate_records(save.records, catalog)[0], load_votes())
-    output.write_bytes(renderer.best30(save, result, profile=profile))
+    avatar = read_avatar(avatar_path) if avatar_path is not None else None
+    output.write_bytes(renderer.best30(save, result, profile=profile, avatar=avatar))
     print(output)
     profile_output = output.with_name("Chart-Profile-preview.png")
     profile_output.write_bytes(renderer.profile(save, profile))
