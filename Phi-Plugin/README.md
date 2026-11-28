@@ -6,6 +6,8 @@
 
 ## 安装
 
+直接克隆到 GsCore 的 `gsuid_core/plugins/` 请见[仓库安装说明](https://github.com/zhenzhen0915/Phi-Plugin-Gscore#安装到-gscore)。以下为 ZIP 或复制目录的安装方式。
+
 将本文件所在的整个 **Phi-Plugin** 目录复制到：
 
 ```text
@@ -22,10 +24,10 @@ gsuid_core/plugins/Phi-Plugin/
 ```
 
 重启 GsCore。核心启用自动安装依赖时，会读取本插件的 pyproject.toml。
-若关闭自动安装，使用**运行核心的同一 Python 环境**安装这些依赖：
+若关闭自动安装，在 GsCore 根目录使用**运行核心的同一 Python 环境**安装依赖。
 
 ```sh
-python -m pip install "httpx>=0.27,<1" "pillow>=10,<13" "cryptography>=42" "PyYAML>=6" "qrcode>=7.4,<9"
+python -m pip install ./gsuid_core/plugins/Phi-Plugin
 ```
 
 需要已经连接 GsCore 的上游适配器才能收发消息。发送 `phi帮助` 获取分类图片帮助。

@@ -13,7 +13,9 @@ def main() -> None:
     files = [
         p
         for p in PLUGIN.rglob("*")
-        if p.is_file() and not any(part in ("__pycache__", ".ruff_cache") for part in p.parts) and p.suffix != ".pyc"
+        if p.is_file()
+        and not any(part in ("__pycache__", ".ruff_cache", "build") or part.endswith(".egg-info") for part in p.parts)
+        and p.suffix != ".pyc"
     ]
     with ZipFile(destination, "w", compression=ZIP_DEFLATED) as zipped:
         for path in sorted(files):

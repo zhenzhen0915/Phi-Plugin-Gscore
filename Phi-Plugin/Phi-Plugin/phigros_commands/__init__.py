@@ -12,6 +12,7 @@ from gsuid_core.utils.plugins_config.gs_config import StringConfig
 from gsuid_core.utils.plugins_config.models import GSC, GsIntConfig, GsStrConfig
 from PIL import ImageOps
 
+from .. import HOST_PLUGIN_NAME
 from ..utils.branding import BRAND_LINE, PLUGIN_NAME, load_avatar
 from ..utils.catalog import Catalog
 from ..utils.cloud import CloudClient
@@ -98,6 +99,6 @@ async def game_answer(bot: Bot, ev: Event) -> None:
 
 
 clean_plugin_help(BRAND_LINE)
-clean_plugin_help(PLUGIN_NAME)
+clean_plugin_help(HOST_PLUGIN_NAME)
 avatar = ImageOps.fit(load_avatar().convert("RGBA"), (100, 100))
-register_help(PLUGIN_NAME, f"{get_plugin_available_prefix(PLUGIN_NAME)}帮助", avatar)
+register_help(HOST_PLUGIN_NAME, f"{get_plugin_available_prefix(HOST_PLUGIN_NAME)}帮助", avatar)
